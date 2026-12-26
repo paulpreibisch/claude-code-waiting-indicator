@@ -1,9 +1,9 @@
 # Claude Code waiting indicator (Windows Terminal)
 
 Two Claude Code hooks that make a Windows Terminal tab visibly flag itself
-when [Claude Code](https://claude.com/claude-code) is waiting on you - a
-permission prompt, or an idle "waiting for your input" notification - so an
-unfocused tab in a wall of tabs is easy to spot.
+when [Claude Code](https://claude.com/claude-code) is waiting on you for a
+real blocking prompt - a tool-permission approval or an `AskUserQuestion`
+dialog - so an unfocused tab in a wall of tabs is easy to spot.
 
 While waiting: the tab/taskbar icon turns into a red progress indicator and
 the bell rings (flashing the taskbar if the window isn't focused). It clears
@@ -19,8 +19,17 @@ but nothing at all while it's *waiting*. These two hooks fill that gap by
 putting the ring into its **error** (red) state for exactly the window where
 Claude is waiting on you:
 
-- `tab-waiting-on.ps1` runs on Claude Code's `Notification` hook (fired for
-  both permission prompts and idle-waiting pings) and turns the ring red.
+- `tab-waiting-on.ps1` runs on Claude Code's `Notification` hook, matched to
+  the `permission_prompt` notification type only, and turns the ring red.
+  Claude Code's `Notification` event actually fires for over a dozen
+  sub-types (listed in its
+  [hooks reference](https://code.claude.com/docs/en/hooks.md)) - critically
+  including `idle_prompt`, which fires ~60s after *any* turn ends with no
+  real prompt pending, not just one with a question open. Leaving the
+  matcher off turns the ring red after plain idle silence too; both a
+  genuine tool-permission approval and an open `AskUserQuestion` dialog were
+  confirmed (by logging the hook's own stdin payload) to report as
+  `permission_prompt`, so that's the one to match.
 - `tab-waiting-off.ps1` runs on `UserPromptSubmit` (fired once you actually
   respond) and clears it.
 
@@ -64,6 +73,7 @@ survives Claude Code's own title writes in a way a bare tab title can't.
      "hooks": {
        "Notification": [
          {
+           "matcher": "permission_prompt",
            "hooks": [
              { "type": "command", "command": "powershell -NoProfile -ExecutionPolicy Bypass -File \"C:\\path\\to\\tab-waiting-on.ps1\"" }
            ]
